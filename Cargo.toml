@@ -31,7 +31,7 @@ libc = "0.2.192"
 maintainer = "Jörg Schröder <projekt@lieraos.local>"
 section = "admin"
 priority = "optional"
-depends = "$auto, pkexec, policykit-1, grub-common"
+depends = "$auto, pkexec, polkitd, grub-common"
 assets = [
     # The UI binary — the only user-visible command.
     ["target/release/buri", "usr/bin/buri", "755"],
