@@ -1,0 +1,395 @@
+# buri distribution configuration — reference file
+# =================================================
+#
+# Everything in this file belongs to the DISTRIBUTION, not to the
+# installer. buri's core knows nothing distribution-specific: name,
+# driver branches, kernel variants, and the software catalog are data.
+# A distribution adopting buri ships its own copy of this file at
+# /usr/share/buri/distribution.toml (or overrides at
+# /etc/buri/distribution.toml, which wins if both exist).
+#
+# Every package name in this file was verified against the Debian
+# trixie package archive. If your distribution deviates, verify your
+# own names — an entry whose packages do not exist fails the
+# installation loudly at install time, which is correct but best
+# discovered before shipping.
+
+# Which network backend your systems run — "iwd" or "networkmanager".
+# This decides both how the installer's network page scans and connects
+# Wi-Fi and which connection profiles are carried over into the
+# installed system (so the user never types a passphrase twice):
+#   iwd:            /var/lib/iwd/*.psk and *.8021x profiles
+#   networkmanager: /etc/NetworkManager/system-connections/*
+# LieraOS runs the Ragnar/Heimdall stack — iwd plus systemd-networkd,
+# no NetworkManager anywhere in the system.
+network_backend = "iwd"
+
+[branding]
+# The human-facing distribution name as shown on the welcome page:
+# "Welcome to <distribution_name> Installer".
+distribution_name = "LieraOS"
+
+# ---------------------------------------------------------------------
+# Installation source
+# ---------------------------------------------------------------------
+# buri installs the live system exactly as tested — the squashfs is
+# copied onto the disk, and nothing is ever fetched from the base
+# distribution's public repositories. What the user deselects and
+# what the live scaffolding no longer needs is REMOVED after the
+# copy; what the medium carries beyond the image (driver and kernel
+# bundles) is installed on top.
+
+[install]
+# Where the installation medium is mounted in the live system —
+# the live-boot convention.
+medium = "/run/live/medium"
+
+# The squashfs carrying the installable system, relative to the
+# medium root.
+squashfs = "live/filesystem.squashfs"
+
+# Packages removed from every installation — the live-only
+# scaffolding that a booted installed system must never carry.
+# Mirrors what the image build wires for live operation; the
+# medium's own filesystem.packages-remove is honored on top.
+live_remove = [
+    "live-boot",
+    "live-boot-doc",
+    "live-config",
+    "live-config-doc",
+    "live-config-systemd",
+    "live-tools",
+    "live-task-localisation",
+    "live-task-recommended",
+]
+# Note for the distribution: decide whether the installer package
+# itself stays in installed systems. Most distributions remove it —
+# add "buri" here when the package exists.
+
+# Offer the user the update pass — the checkbox pulling every
+# repository update into the installed system during installation.
+# LieraOS enables this while the system is built against the live
+# Debian package flow: a medium a few weeks old would otherwise
+# install a system the update manager immediately reports as stale.
+# Re-evaluate once the distribution is frozen into its own
+# repository — then the medium IS the truth and the pass buys nothing.
+offer_updates = true
+
+
+# ---------------------------------------------------------------------
+# Graphics driver branches
+# ---------------------------------------------------------------------
+# The driver page offers auto-detection plus these branches.
+# auto-detection reads /sys/bus/pci/devices vendor IDs of devices in
+# the VGA/3D/display classes and picks the first branch whose
+# detect_pci_vendors matches. PCI vendor IDs are lowercase hex without
+# the 0x prefix — 10de is NVIDIA, 1002 is AMD, 8086 is Intel.
+#
+# An empty packages list is an honest statement, not a missing one:
+# it means the base system already carries everything the hardware
+# needs — true for the open Mesa drivers in practice.
+
+# NVIDIA ships two driver branches on the LieraOS ISO, and the vendor
+# id alone can never tell the generations apart. Detection follows the
+# mechanism LieraOS has proven in production: NVIDIA assigns PCI device
+# ids in ascending order per architecture generation, so one numeric
+# threshold separates everything Pascal-and-older from Turing-and-newer —
+# no external database, just the kernel's own sysfs truth. Only
+# display-class devices (PCI class 0x03…) are evaluated: the audio and
+# USB functions of the same card carry unrelated device ids and must
+# never distort the result.
+#
+# Branch order in this file IS the detection priority: the first branch
+# matching any device wins. Legacy is listed before current because the
+# 580 series covers newer cards as well — on a mixed system (legacy plus
+# modern card) it is the only branch that works for both.
+#
+# The drivers are not apt packages — LieraOS ships its own DKMS-built
+# .deb bundles on the ISO under liera-drivers/nvidia/<version>/. The
+# glob picks the newest matching version directory, exactly as the
+# production installer does.
+
+[[drivers]]
+id = "nvidia-legacy"
+label = "NVIDIA GeForce GTX 10-series or older (Pascal and earlier)"
+# Everything below 0x1e02 — Maxwell, Pascal, Volta and older. The 580
+# series is NVIDIA's last branch covering these generations.
+detect_pci_vendors = ["10de"]
+detect_device_max = "1e01"
+medium_debs = "liera-drivers/nvidia/580*"
+
+[[drivers]]
+id = "nvidia-current"
+label = "NVIDIA GeForce RTX 20-series or newer"
+# 0x1e02 and everything above — Turing, Ampere, Ada, Blackwell. No upper
+# bound: an unrecognized device id is always NEWER than this installer,
+# never older — the legacy list is historically closed.
+detect_pci_vendors = ["10de"]
+detect_device_min = "1e02"
+medium_debs = "liera-drivers/nvidia/620*"
+
+[[drivers]]
+id = "amd"
+label = "AMD Radeon"
+# Nothing to install — amdgpu kernel driver and Mesa are already in the
+# base system. The branch exists so the page can state that honestly.
+packages = []
+detect_pci_vendors = ["1002"]
+
+[[drivers]]
+id = "intel"
+label = "Intel graphics"
+# Same honest empty truth — i915/xe and Mesa ship with the base system.
+packages = []
+detect_pci_vendors = ["8086"]
+
+# ---------------------------------------------------------------------
+# Kernel variants
+# ---------------------------------------------------------------------
+# The squashfs always carries the distribution's standard kernel —
+# it booted the live system the user just tested. Variants listed
+# here are ADDITIONAL choices the user may pick instead, shipped as
+# .deb bundles on the medium or through the distribution's own
+# repository. When this list is empty the kernel page honestly says
+# there is nothing to choose — which is the truth today: the
+# stability-focused business kernel is planned but not built yet.
+#
+# Example for the future:
+# [[kernels]]
+# id = "business"
+# label = "Business kernel — stability-focused configuration"
+# medium_debs = "liera-kernels/business*"
+
+
+# ---------------------------------------------------------------------
+# Software catalog
+# ---------------------------------------------------------------------
+# The live system exists so the user can test the software before
+# installing it — so software selection is SUBTRACTION-first:
+# entries with shipped = true are part of the live system, start
+# selected, and are REMOVED when the user deselects them. Entries
+# the live system does not carry invert the direction: selecting
+# them installs from the medium or the distribution's repository.
+#
+# remove_packages names the packages apt removes on deselection —
+# the subsequent autoremove pass collects the orphaned dependencies.
+# The distribution knows its own package lists and states them here;
+# the names below mirror LieraOS's own live-build package lists.
+
+# ---------------------------------------------------------------------
+# Software catalog — the categories the software page offers.
+# ---------------------------------------------------------------------
+# Two shapes exist side by side and the page separates them visibly:
+#
+#   shipped = true   the live system carries it — default-on, and
+#                    deselecting REMOVES it during installation
+#                    (subtraction semantics: remove_packages names the
+#                    leaf or metapackage, autoremove cleans the rest).
+#   shipped = false  the system does not carry it — selecting it
+#                    installs it during installation through exactly
+#                    one of the declared channels:
+#                      packages            from the configured repos
+#                      medium_debs         .deb bundle on the medium
+#                      github_repo/match   latest upstream release
+#                      flatpak             through flathub
+# Every non-shipped entry requires the network at install time —
+# the page disables them offline rather than promising what the
+# installer cannot keep.
+
+[[software_categories]]
+id = "games"
+label = "Games"
+mode = "multiple"
+
+[[software_categories.entries]]
+id = "steam"
+label = "Steam"
+shipped = true
+default = true
+remove_packages = ["steam-installer", "steam-devices"]
+
+[[software_categories.entries]]
+id = "lutris"
+label = "Lutris"
+shipped = true
+default = true
+remove_packages = ["lutris"]
+
+[[software_categories.entries]]
+id = "heroic"
+label = "Heroic Games Launcher"
+shipped = false
+default = false
+# No repository carries Heroic — the canonical source is the
+# project's own GitHub release, exactly where a user would fetch it
+# themselves. The installer resolves the latest release at install
+# time; "linux-amd64.deb" matches exactly one asset (arm64 and the
+# other formats do not overlap this substring).
+github_repo = "Heroic-Games-Launcher/HeroicGamesLauncher"
+github_asset_match = "linux-amd64.deb"
+
+[[software_categories]]
+id = "office"
+label = "Office"
+mode = "multiple"
+
+[[software_categories.entries]]
+id = "libreoffice"
+label = "LibreOffice"
+shipped = true
+default = true
+remove_packages = ["libreoffice", "libreoffice-core"]
+
+[[software_categories.entries]]
+id = "abiword"
+label = "AbiWord (word processor)"
+shipped = false
+default = false
+packages = ["abiword"]
+
+[[software_categories.entries]]
+id = "gnumeric"
+label = "Gnumeric (spreadsheet)"
+shipped = false
+default = false
+packages = ["gnumeric"]
+
+[[software_categories.entries]]
+id = "calligra"
+label = "Calligra Suite"
+shipped = false
+default = false
+packages = ["calligra"]
+
+[[software_categories]]
+id = "internet"
+label = "Internet"
+mode = "multiple"
+
+[[software_categories.entries]]
+id = "firefox"
+label = "Firefox"
+shipped = true
+default = true
+remove_packages = ["firefox", "firefox-l10n-de"]
+
+[[software_categories.entries]]
+id = "chromium"
+label = "Chromium"
+shipped = true
+default = true
+remove_packages = ["chromium"]
+
+[[software_categories.entries]]
+id = "thunderbird"
+label = "Thunderbird"
+shipped = true
+default = true
+remove_packages = ["thunderbird"]
+
+[[software_categories.entries]]
+id = "filezilla"
+label = "FileZilla"
+shipped = true
+default = true
+remove_packages = ["filezilla"]
+
+[[software_categories]]
+id = "audio_video"
+label = "Audio & Video"
+mode = "multiple"
+
+[[software_categories.entries]]
+id = "vlc"
+label = "VLC media player"
+shipped = true
+default = true
+# The plugins follow as autoremove orphans once the core leaves.
+remove_packages = ["vlc", "vlc-plugin-qt"]
+
+[[software_categories.entries]]
+id = "audacity"
+label = "Audacity"
+shipped = true
+default = true
+remove_packages = ["audacity"]
+
+[[software_categories.entries]]
+id = "handbrake"
+label = "HandBrake"
+shipped = false
+default = false
+packages = ["handbrake"]
+
+[[software_categories.entries]]
+id = "obs-studio"
+label = "OBS Studio"
+shipped = false
+default = false
+# Deliberately a flatpak, not the apt package: the distribution's
+# own package lists document that the apt package once dragged a
+# foreign base-distribution kernel into the system — a class of
+# contamination this channel exists to prevent. Flatpak carries
+# its own runtime and never touches the host package graph.
+flatpak = "com.obsproject.Studio"
+
+[[software_categories]]
+id = "graphics"
+label = "Graphics"
+mode = "multiple"
+
+[[software_categories.entries]]
+id = "gimp"
+label = "GIMP"
+shipped = true
+default = true
+remove_packages = ["gimp", "gimp-data-extras"]
+
+[[software_categories.entries]]
+id = "inkscape"
+label = "Inkscape"
+shipped = false
+default = false
+packages = ["inkscape"]
+
+[[software_categories.entries]]
+id = "krita"
+label = "Krita"
+shipped = false
+default = false
+packages = ["krita"]
+
+[[software_categories.entries]]
+id = "blender"
+label = "Blender"
+shipped = false
+default = false
+packages = ["blender"]
+
+[[software_categories]]
+id = "development"
+label = "Development"
+mode = "multiple"
+
+[[software_categories.entries]]
+id = "vscode"
+label = "Visual Studio Code"
+shipped = false
+default = false
+# The Microsoft repository is part of the system itself
+# (/etc/apt/sources.list.d/vscode.sources) — copied with the image,
+# so this is a plain repository installation, no download channel.
+packages = ["code"]
+
+[[software_categories.entries]]
+id = "vscodium"
+label = "VSCodium"
+shipped = false
+default = false
+# The free build of the same code — no repository in the system,
+# canonical source is the project's GitHub release. The substring
+# matches exactly the amd64 .deb; the ".deb" candidate filter in
+# the installer itself keeps the .sha1/.sha256 sibling files from
+# counting as matches.
+github_repo = "VSCodium/vscodium"
+github_asset_match = "_amd64.deb"

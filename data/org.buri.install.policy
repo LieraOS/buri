@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Buri Installer</vendor>
+  <vendor_url>https://lieraos.local</vendor_url>
+
+  <!--
+    The privileged half of the buri installer. The action deliberately
+    ships CONSERVATIVE defaults: anywhere outside a live session,
+    running an installer means administrative authentication.
+
+    The passwordless elevation the install experience requires in the
+    LIVE SESSION is the live environment's own business — live media
+    configure polkit for their session user globally, as every major
+    distribution does. Buri does not punch a passwordless hole into
+    systems it did not install: a policy that grants disk-destroying
+    power without authentication must never ship as a default.
+  -->
+  <action id="org.buri.install">
+    <description>Run the system installation</description>
+    <message>Authentication is required to install the system.</message>
+    <icon_name>security-high</icon_name>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/buri/buri-helper</annotate>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

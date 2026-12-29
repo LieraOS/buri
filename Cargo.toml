@@ -1,0 +1,52 @@
+[package]
+name = "buri"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+authors = ["Jörg Schröder", "LieraOS Project <projekt@lieraos.local>"]
+description = "Distribution-independent Linux installer — UI and privileged helper"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+anyhow = "1.0"
+thiserror = "1.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+libc = "0.2.192"
+zbus = { version = "5.5.0", default-features = false, features = ["async-io", "blocking-api"] }
+gtk4 = { version = "0.9", features = ["v4_10"] }
+libadwaita = { version = "0.7", features = ["v1_6"] }
+quick-xml = { version = "0.36", features = ["serialize"] }
+toml = "0.8"
+
+[[bin]]
+name = "buri-helper"
+path = "src/bin/buri-helper/main.rs"
+
+[dev-dependencies]
+libc = "0.2.192"
+
+[package.metadata.deb]
+maintainer = "Jörg Schröder <projekt@lieraos.local>"
+section = "admin"
+priority = "optional"
+depends = "$auto, pkexec, policykit-1, grub-common"
+assets = [
+    # The UI binary — the only user-visible command.
+    ["target/release/buri", "usr/bin/buri", "755"],
+    # The privileged worker — deliberately NOT in PATH: a root worker
+    # is not a user command. pkexec addresses it by this exact path,
+    # and the polkit policy annotates the same one.
+    ["target/release/buri-helper", "usr/lib/buri/buri-helper", "755"],
+    # polkit action — conservative defaults everywhere; passwordless
+    # in the live session is the live environment's own business.
+    ["data/org.buri.install.policy", "usr/share/polkit-1/actions/org.buri.install.policy", "644"],
+    # Desktop entry for the live session's launcher.
+    ["data/org.buri.install.desktop", "usr/share/applications/org.buri.install.desktop", "644"],
+    # The distribution configuration — product boundary data, not
+    # code: branding, driver branches, software catalog, installation
+    # source. The loader prefers /etc/buri/ when a distribution or
+    # image build overrides it there.
+    ["data/distribution.toml", "usr/share/buri/distribution.toml", "644"],
+]

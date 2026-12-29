@@ -1,0 +1,13 @@
+# Rust build artifacts — never upload 7 GB of compiler output
+/target
+
+# Test artifacts (fixtures, images, logs)
+*.img
+*.squashfs
+
+# Editor/OS noise
+*~
+*.swp
+.DS_Store
+VISION.md
+VISION_de.md

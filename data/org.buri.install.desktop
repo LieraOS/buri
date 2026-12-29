@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Install System
+Name[de]=System installieren
+Comment=Install this system onto your computer
+Comment[de]=Dieses System auf Ihrem Rechner installieren
+Exec=buri
+Icon=system-installer
+Terminal=false
+Categories=System;
+Keywords=install;installer;setup;
